@@ -53,7 +53,8 @@
 شغّل الملف `supabase/migrations/0004_products_inventory.sql` في SQL Editor مرة واحدة.
 
 ## 4د) المرحلة الثالثة — المبيعات
-شغّل الملف `supabase/migrations/0005_sales.sql` في SQL Editor مرة واحدة (بعد 0004).
+شغّل الملف `supabase/migrations/0005_sales.sql` في SQL Editor مرة واحدة (بعد 0004)،
+ثم `supabase/migrations/0006_sale_price_override.sql`.
 إعادة تشغيله آمنة ولا تحذف بيانات.
 
 ## 5) النسخ الاحتياطي (قبل أي بيانات حقيقية)

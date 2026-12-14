@@ -21,6 +21,9 @@ $PSQL -f supabase/migrations/0004_products_inventory.sql
 $PSQL -f supabase/tests/0004_products_test.sql
 $PSQL -f supabase/migrations/0005_sales.sql
 $PSQL -f supabase/migrations/0005_sales.sql
+$PSQL -f supabase/migrations/0006_sale_price_override.sql
+$PSQL -f supabase/migrations/0006_sale_price_override.sql
 $PSQL -f supabase/tests/0005_sales_test.sql
+$PSQL -f supabase/tests/0006_price_test.sql
 supabase/tests/concurrency_last_piece.sh "psql -h $TMP -p 55432 -U postgres -v ON_ERROR_STOP=1 -q -X"
 echo "DB TESTS PASSED"

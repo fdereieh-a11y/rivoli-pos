@@ -90,17 +90,15 @@ describe('summary', () => {
 describe('Sale screen', () => {
   it('scan two items, approve once, shows invoice number; double click = one request', async () => {
     const { sb, rpc } = fakeSb([dress, scarf])
-    render(<Sale sb={sb} isOwner={false} onBack={() => {}} onOpenSale={() => {}} />)
+    render(<Sale sb={sb} onBack={() => {}} onOpenSale={() => {}} />)
     await userEvent.type(screen.getByLabelText('الباركود'), '2000000000015{Enter}')
     await screen.findByText('فستان سهرة')
     await userEvent.type(screen.getByLabelText('الباركود'), '2000000000022{Enter}')
     await screen.findByText('شال')
     expect(screen.getByText('285.50 ₪')).toBeInTheDocument()
-    // الموظف بدون نسبة خصم: لا يظهر حقل الخصم
-    expect(screen.queryByLabelText(/خصم/)).toBeNull()
     const btn = screen.getByRole('button', { name: 'اعتماد البيع' })
     await act(async () => { fireEvent.click(btn); fireEvent.click(btn) })
-    expect(await screen.findByText('R-000001')).toBeInTheDocument()
+    expect(await screen.findByText('R-000001', { selector: '.done__no' })).toBeInTheDocument()
     expect(rpc).toHaveBeenCalledTimes(1)
     const args = rpc.mock.calls[0][1]
     expect(args.p_items).toEqual([{ product_id: 'p1', qty: 1 }, { product_id: 'p2', qty: 1 }])
@@ -109,7 +107,7 @@ describe('Sale screen', () => {
 
   it('cannot add more than stock', async () => {
     const { sb } = fakeSb([dress])
-    render(<Sale sb={sb} isOwner={false} onBack={() => {}} onOpenSale={() => {}} />)
+    render(<Sale sb={sb} onBack={() => {}} onOpenSale={() => {}} />)
     for (let i = 0; i < 3; i++) await userEvent.type(screen.getByLabelText('الباركود'), '2000000000015{Enter}')
     expect(await screen.findByRole('alert')).toHaveTextContent('المتوفر 2')
     expect(screen.getByLabelText('كمية فستان سهرة')).toHaveTextContent('2')
@@ -117,7 +115,7 @@ describe('Sale screen', () => {
 
   it('blocks mixed currencies', async () => {
     const { sb, rpc } = fakeSb([dress, usdBag])
-    render(<Sale sb={sb} isOwner onBack={() => {}} onOpenSale={() => {}} />)
+    render(<Sale sb={sb} onBack={() => {}} onOpenSale={() => {}} />)
     await userEvent.type(screen.getByLabelText('الباركود'), '2000000000015{Enter}')
     await userEvent.type(screen.getByLabelText('الباركود'), '2000000000039{Enter}')
     expect(await screen.findByText(/عملات مختلفة/)).toBeInTheDocument()
@@ -125,19 +123,34 @@ describe('Sale screen', () => {
     expect(rpc).not.toHaveBeenCalled()
   })
 
-  it('employee discount above the allowed % is blocked', async () => {
-    const { sb } = fakeSb([dress], { maxPct: 10 })
-    render(<Sale sb={sb} isOwner={false} onBack={() => {}} onOpenSale={() => {}} />)
+  it('seller can change the price; only changed prices are sent; no discount / COD', async () => {
+    const { sb, rpc } = fakeSb([dress, scarf])
+    render(<Sale sb={sb} onBack={() => {}} onOpenSale={() => {}} />)
     await userEvent.type(screen.getByLabelText('الباركود'), '2000000000015{Enter}')
-    const disc = await screen.findByLabelText(/خصم/)
-    await userEvent.type(disc, '30')
-    expect(screen.getByText(/أقصى خصم مسموح 25.00/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'اعتماد البيع' })).toBeDisabled()
+    await userEvent.type(screen.getByLabelText('الباركود'), '2000000000022{Enter}')
+    await screen.findByText('شال')
+    expect(screen.queryByLabelText(/خصم/)).toBeNull()
+    expect(screen.queryByRole('radio', { name: 'عند الاستلام' })).toBeNull()
+    await userEvent.click(screen.getByLabelText('تعديل سعر فستان سهرة'))
+    const input = screen.getByLabelText('سعر فستان سهرة')
+    await userEvent.clear(input); await userEvent.type(input, '0{Enter}')
+    expect(screen.getByRole('alert')).toHaveTextContent('أكبر من صفر')
+    await userEvent.clear(input); await userEvent.type(input, '220{Enter}')
+    expect(screen.getByText('255.50 ₪')).toBeInTheDocument()   // 220 + 35.5
+    await userEvent.click(screen.getByRole('button', { name: 'اعتماد البيع' }))
+    await screen.findByText('R-000001', { selector: '.done__no' })
+    expect(rpc.mock.calls[0][1].p_items).toEqual([{ product_id: 'p1', qty: 1, unit_price: 220 }, { product_id: 'p2', qty: 1 }])
+    expect(rpc.mock.calls[0][1].p_discount).toBe(0)
+    const wa = screen.getByRole('link', { name: 'واتساب' }).getAttribute('href')!
+    const text = decodeURIComponent(wa.split('text=')[1])
+    expect(text).toContain('R-000001')
+    expect(text).toContain('فستان سهرة × 1 = 220.00 ₪')
+    expect(text).toContain('الإجمالي')
   })
 
   it('server error keeps the cart and shows the message', async () => {
     const { sb } = fakeSb([dress], { rpcError: 'لا توجد كمية كافية من "فستان سهرة" (المتوفر 0).' })
-    render(<Sale sb={sb} isOwner onBack={() => {}} onOpenSale={() => {}} />)
+    render(<Sale sb={sb} onBack={() => {}} onOpenSale={() => {}} />)
     await userEvent.type(screen.getByLabelText('الباركود'), '2000000000015{Enter}')
     await userEvent.click(await screen.findByRole('button', { name: 'اعتماد البيع' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('المتوفر 0')

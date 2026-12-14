@@ -12,7 +12,6 @@ import { ProductDetail } from './ProductDetail'
 import { Sale } from './Sale'
 import { SalesList } from './SalesList'
 import { InvoiceDetail } from './InvoiceDetail'
-import { Settings } from './Settings'
 
 type Props = { sb: SupabaseClient; profile: Profile; onSignOut: () => void }
 
@@ -26,9 +25,8 @@ type View =
   | { name: 'sale' }
   | { name: 'sales' }
   | { name: 'invoice'; id: string; from: 'sales' | 'sale' }
-  | { name: 'settings' }
 
-const ownerSoon = ['الأرباح', 'المصروفات', 'المرتجعات', 'العملات وأسعار الصرف', 'سجل التدقيق']
+const ownerSoon = ['الأرباح', 'المصروفات', 'المرتجعات', 'العملات وأسعار الصرف', 'سجل التدقيق', 'الإعدادات']
 
 /** الشاشة الرئيسية بعد الدخول. ما يظهر هنا للتنقل فقط؛ الصلاحيات الفعلية في قاعدة البيانات. */
 export function Home({ sb, profile, onSignOut }: Props) {
@@ -56,16 +54,13 @@ export function Home({ sb, profile, onSignOut }: Props) {
       body = isOwner ? <ProductDetail sb={sb} product={view.product} onBack={() => setView({ name: 'products' })} /> : null
       break
     case 'sale':
-      body = <Sale sb={sb} isOwner={isOwner} onBack={home} onOpenSale={(id) => setView({ name: 'invoice', id, from: 'sale' })} />
+      body = <Sale sb={sb} onBack={home} onOpenSale={(id) => setView({ name: 'invoice', id, from: 'sale' })} />
       break
     case 'sales':
       body = <SalesList sb={sb} isOwner={isOwner} onBack={home} onOpen={(id) => setView({ name: 'invoice', id, from: 'sales' })} />
       break
     case 'invoice':
       body = <InvoiceDetail sb={sb} id={view.id} isOwner={isOwner} onBack={() => setView(view.from === 'sales' ? { name: 'sales' } : { name: 'home' })} />
-      break
-    case 'settings':
-      body = isOwner ? <Settings sb={sb} onBack={home} /> : null
       break
     default:
       body = isOwner ? (
@@ -89,10 +84,6 @@ export function Home({ sb, profile, onSignOut }: Props) {
           <button className="tile tile--active" onClick={() => setView({ name: 'users' })}>
             <span className="tile__title">المستخدمون</span>
             <span className="tile__hint">تفعيل وتعطيل الحسابات</span>
-          </button>
-          <button className="tile tile--active" onClick={() => setView({ name: 'settings' })}>
-            <span className="tile__title">الإعدادات</span>
-            <span className="tile__hint">خصم الموظف</span>
           </button>
           {ownerSoon.map((s) => (
             <button key={s} className="tile" disabled>

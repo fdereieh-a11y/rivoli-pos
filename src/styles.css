@@ -214,3 +214,28 @@ select.field__input { appearance: none; -webkit-appearance: none; }
 .card.kv { margin-top: .6rem; padding: .8rem 1rem; }
 .item-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem .8rem; padding: .6rem .8rem; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); }
 .list--plain { gap: .3rem; }
+
+/* ===== الفاتورة: طباعة وواتساب ===== */
+.receipt-actions { margin-top: .75rem; }
+.btn--wa { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; border-color: #25d366; color: #25d366; }
+.receipt { display: none; }
+.price-btn { background: none; border: 1px dashed var(--line); border-radius: 8px; color: var(--muted); font: inherit; font-size: .9rem; padding: .15rem .5rem; cursor: pointer; }
+.price-input { width: 7rem; min-height: 40px; }
+.old-price { text-decoration: line-through; color: var(--muted); }
+@media print {
+  @page { margin: 4mm; }
+  html, body { background: #fff !important; }
+  body * { visibility: hidden; }
+  .receipt, .receipt * { visibility: visible; }
+  .receipt {
+    display: block; position: absolute; inset-inline-start: 0; top: 0; width: 72mm;
+    color: #000; font-family: Tajawal, sans-serif; font-size: 12pt; direction: rtl; text-align: right;
+  }
+  .receipt hr { border: 0; border-top: 1px dashed #000; margin: 2mm 0; }
+  .receipt__brand { text-align: center; font-size: 20pt; font-weight: 700; letter-spacing: .2em; }
+  .receipt__center { text-align: center; font-size: 10pt; }
+  .receipt__row { display: flex; justify-content: space-between; gap: 2mm; }
+  .receipt__item { margin-bottom: 1.5mm; }
+  .receipt__total { font-size: 15pt; font-weight: 700; }
+}
+.seg--2 { grid-template-columns: repeat(2, 1fr); }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { ScanInput } from '../components/ScanInput'
 import { CameraScanner } from '../components/CameraScanner'
@@ -8,22 +8,22 @@ import {
   CURRENCIES, findByBarcode, formatMoney, newRequestId, searchProducts, type Currency, type Product,
 } from '../lib/products'
 import {
-  PAYMENT_METHODS, addToCart, cartCurrencies, cartSubtotal, createSale, getStoreSettings, setQty,
-  type CartLine, type PaymentMethod, type Sale as SaleT,
+  PAYMENT_METHODS, SELLABLE_METHODS, addToCart, cartCurrencies, cartSubtotal, createSale, linePrice, priceChanged,
+  setPrice, setQty, type CartLine, type PaymentMethod, type Sale as SaleT,
 } from '../lib/sales'
+import { ReceiptActions } from '../components/Receipt'
+import type { ReceiptData } from '../lib/receipt'
 
-type Props = { sb: SupabaseClient; isOwner: boolean; onBack: () => void; onOpenSale: (id: string) => void }
+type Props = { sb: SupabaseClient; onBack: () => void; onOpenSale: (id: string) => void }
 
 /** شاشة البيع: مسح/بحث ← سلة ← عملة وطريقة دفع ← اعتماد مرة واحدة. */
-export function Sale({ sb, isOwner, onBack, onOpenSale }: Props) {
+export function Sale({ sb, onBack, onOpenSale }: Props) {
   const online = useOnline()
   const [cart, setCart] = useState<CartLine[]>([])
   const [method, setMethod] = useState<PaymentMethod>('cash')
-  const [discount, setDiscount] = useState('')
   const [note, setNote] = useState('')
-  const [customerName, setCustomerName] = useState('')
-  const [customerPhone, setCustomerPhone] = useState('')
-  const [maxPct, setMaxPct] = useState(0)
+  const [editing, setEditing] = useState<string | null>(null)
+  const [priceDraft, setPriceDraft] = useState('')
   const [camera, setCamera] = useState(false)
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<Product[] | null>(null)
@@ -31,11 +31,9 @@ export function Sale({ sb, isOwner, onBack, onOpenSale }: Props) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const inFlight = useRef(false)
-  const [done, setDone] = useState<SaleT | null>(null)
+  const [done, setDone] = useState<{ sale: SaleT; receipt: ReceiptData } | null>(null)
   // معرّف ثابت لهذه الفاتورة: الضغط المكرر أو إعادة المحاولة لا ينشئ فاتورة ثانية
   const [requestId, setRequestId] = useState(newRequestId)
-
-  useEffect(() => { void getStoreSettings(sb).then((s) => setMaxPct(s.employee_max_discount_pct)) }, [sb])
 
   const add = useCallback((p: Product) => {
     setError('')
@@ -73,15 +71,21 @@ export function Sale({ sb, isOwner, onBack, onOpenSale }: Props) {
 
   const currencies = cartCurrencies(cart)
   const currency: Currency = currencies[0] ?? 'ILS'
-  const subtotal = cartSubtotal(cart)
-  const disc = discount.trim() ? Number(discount.replace(',', '.')) : 0
-  const maxDiscount = isOwner ? subtotal : Math.floor(subtotal * maxPct) / 100
-  const discError =
-    Number.isNaN(disc) || disc < 0 ? 'الخصم غير صحيح.'
-      : disc > subtotal ? 'الخصم أكبر من الإجمالي.'
-        : !isOwner && disc > maxDiscount ? `أقصى خصم مسموح ${formatMoney(maxDiscount, currency)}.` : ''
-  const total = Math.round((subtotal - (discError ? 0 : disc)) * 100) / 100
-  const blocked = !cart.length || currencies.length > 1 || !!discError || !online || busy
+  const total = cartSubtotal(cart)
+  const blocked = !cart.length || currencies.length > 1 || editing !== null || !online || busy
+
+  function startEdit(l: CartLine) {
+    setEditing(l.product.id)
+    setPriceDraft(String(linePrice(l)))
+  }
+  function commitPrice(l: CartLine) {
+    const n = Number(priceDraft.replace(',', '.'))
+    if (!priceDraft.trim() || Number.isNaN(n) || n <= 0) { setError('أدخل سعراً صحيحاً أكبر من صفر.'); return }
+    setError('')
+    const rounded = Math.round(n * 100) / 100
+    setCart((c) => setPrice(c, l.product.id, rounded === l.product.sale_price ? undefined : rounded))
+    setEditing(null)
+  }
 
   async function approve() {
     if (blocked || inFlight.current) return
@@ -89,11 +93,15 @@ export function Sale({ sb, isOwner, onBack, onOpenSale }: Props) {
     setBusy(true)
     setError('')
     try {
-      const sale = await createSale(sb, {
-        cart, currency, method, discount: disc, note,
-        customerName: method === 'cod' ? customerName : '', customerPhone: method === 'cod' ? customerPhone : '',
-      }, requestId)
-      setDone(sale)
+      const sale = await createSale(sb, { cart, currency, method, discount: 0, note, customerName: '', customerPhone: '' }, requestId)
+      setDone({
+        sale,
+        receipt: {
+          invoiceNo: sale.invoice_no, createdAt: sale.created_at ?? new Date().toISOString(), currency: sale.currency,
+          method: sale.payment_method, total: Number(sale.total),
+          lines: cart.map((l) => ({ name: l.product.name, qty: l.qty, unitPrice: linePrice(l) })),
+        },
+      })
     } catch (e) {
       // لا نحذف السلة: البائع يرى السبب ويعدّل
       setError((e as Error).message)
@@ -104,23 +112,24 @@ export function Sale({ sb, isOwner, onBack, onOpenSale }: Props) {
   }
 
   function newSale() {
-    setCart([]); setDiscount(''); setNote(''); setCustomerName(''); setCustomerPhone('')
+    setCart([]); setNote(''); setEditing(null)
     setMethod('cash'); setMsg(''); setError(''); setResults(null); setQuery('')
     setDone(null); setRequestId(newRequestId())
   }
 
   if (done) {
+    const { sale: d } = done
     return (
       <section aria-label="تم البيع" className="done">
         <div className="card done__card">
           <div className="done__check" aria-hidden="true">✓</div>
           <h2>تم اعتماد البيع</h2>
-          <p className="done__no" dir="ltr">{done.invoice_no}</p>
-          <p className="done__total">{formatMoney(done.total, done.currency)}</p>
-          <p className="muted">{PAYMENT_METHODS.find((m) => m.code === done.payment_method)?.label}
-            {done.payment_method === 'cod' ? ' — المبلغ مستحق حتى التحصيل' : ''}</p>
+          <p className="done__no" dir="ltr">{d.invoice_no}</p>
+          <p className="done__total">{formatMoney(d.total, d.currency)}</p>
+          <p className="muted">{PAYMENT_METHODS.find((m) => m.code === d.payment_method)?.label}</p>
+          <ReceiptActions r={done.receipt} />
           <button className="btn btn--gold btn--block" onClick={newSale} autoFocus>بيع جديد</button>
-          <button className="btn btn--block" onClick={() => onOpenSale(done.id)}>عرض الفاتورة</button>
+          <button className="btn btn--block" onClick={() => onOpenSale(d.id)}>عرض الفاتورة</button>
           <button className="btn btn--ghost btn--block" onClick={onBack}>الرئيسية</button>
         </div>
       </section>
@@ -170,7 +179,21 @@ export function Sale({ sb, isOwner, onBack, onOpenSale }: Props) {
           <div key={l.product.id} className="cart__line">
             <div className="cart__name">
               <div>{l.product.name}</div>
-              <div className="muted small">{formatMoney(l.product.sale_price, l.product.price_currency)} للقطعة</div>
+              {editing === l.product.id ? (
+                <form className="row-form" onSubmit={(e) => { e.preventDefault(); commitPrice(l) }}>
+                  <input className="field__input price-input" dir="ltr" inputMode="decimal" autoFocus
+                    aria-label={`سعر ${l.product.name}`} value={priceDraft} onChange={(e) => setPriceDraft(e.target.value)} />
+                  <button type="submit" className="btn btn--sm btn--gold">تم</button>
+                  <button type="button" className="btn btn--sm btn--ghost" onClick={() => { setEditing(null); setError('') }}>إلغاء</button>
+                </form>
+              ) : (
+                <div className="small">
+                  <button type="button" className="price-btn" aria-label={`تعديل سعر ${l.product.name}`} onClick={() => startEdit(l)}>
+                    {formatMoney(linePrice(l), l.product.price_currency)} للقطعة ✎
+                  </button>
+                  {priceChanged(l) && <span className="old-price"> {formatMoney(l.product.sale_price, l.product.price_currency)}</span>}
+                </div>
+              )}
             </div>
             <div className="qty" role="group" aria-label={`كمية ${l.product.name}`}>
               <button className="qty__btn" aria-label="نقص" onClick={() => setCart((c) => setQty(c, l.product.id, l.qty - 1))}>−</button>
@@ -178,7 +201,7 @@ export function Sale({ sb, isOwner, onBack, onOpenSale }: Props) {
               <button className="qty__btn" aria-label="زيادة" disabled={l.qty >= l.product.qty_on_hand}
                 onClick={() => setCart((c) => setQty(c, l.product.id, l.qty + 1))}>+</button>
             </div>
-            <div className="cart__total">{formatMoney(l.product.sale_price * l.qty, l.product.price_currency)}</div>
+            <div className="cart__total">{formatMoney(linePrice(l) * l.qty, l.product.price_currency)}</div>
             <button className="cart__remove" aria-label={`حذف ${l.product.name}`} onClick={() => setCart((c) => setQty(c, l.product.id, 0))}>✕</button>
           </div>
         ))}
@@ -194,34 +217,18 @@ export function Sale({ sb, isOwner, onBack, onOpenSale }: Props) {
       <div className="card checkout">
         <div className="field">
           <span className="field__label">طريقة الدفع</span>
-          <div className="seg" role="radiogroup" aria-label="طريقة الدفع">
-            {PAYMENT_METHODS.map((m) => (
+          <div className="seg seg--2" role="radiogroup" aria-label="طريقة الدفع">
+            {SELLABLE_METHODS.map((m) => (
               <button key={m.code} type="button" role="radio" aria-checked={method === m.code}
                 className="seg__btn" onClick={() => setMethod(m.code)}>{m.label}</button>
             ))}
           </div>
         </div>
-        {method === 'cod' && (
-          <div className="two-col">
-            <label className="field"><span className="field__label">اسم الزبونة (اختياري)</span>
-              <input className="field__input" value={customerName} onChange={(e) => setCustomerName(e.target.value)} /></label>
-            <label className="field"><span className="field__label">رقم الهاتف (اختياري)</span>
-              <input className="field__input" dir="ltr" inputMode="tel" value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} /></label>
-          </div>
-        )}
-        {(isOwner || maxPct > 0) && (
-          <label className="field">
-            <span className="field__label">خصم (مبلغ){!isOwner ? ` — حتى ${maxPct}٪` : ''}</span>
-            <input className="field__input" dir="ltr" inputMode="decimal" value={discount} onChange={(e) => setDiscount(e.target.value)} />
-            {discError && <span className="field__error">{discError}</span>}
-          </label>
-        )}
         <label className="field">
           <span className="field__label">ملاحظة (اختياري)</span>
           <input className="field__input" value={note} onChange={(e) => setNote(e.target.value)} />
         </label>
         <div className="totals">
-          {disc > 0 && !discError && <div className="muted">قبل الخصم {formatMoney(subtotal, currency)} · خصم {formatMoney(disc, currency)}</div>}
           <div className="totals__grand">
             <span>الإجمالي</span>
             <strong>{formatMoney(total, currency)}</strong>

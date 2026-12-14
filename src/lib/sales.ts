@@ -7,12 +7,22 @@ export const PAYMENT_METHODS: { code: PaymentMethod; label: string }[] = [
   { code: 'bank_transfer', label: 'تحويل بنكي' },
   { code: 'cod', label: 'عند الاستلام' },
 ]
+/** طرق الدفع المتاحة في شاشة البيع حالياً. التوصيل/عند الاستلام يُربط لاحقاً؛ طلبات الأونلاين تُسجَّل كبيع عادي. */
+export const SELLABLE_METHODS = PAYMENT_METHODS.filter((m) => m.code !== 'cod')
 export const STATUS_LABELS: Record<string, string> = {
   approved: 'معتمدة', cancelled: 'ملغاة', partially_returned: 'مرتجع جزئي', returned: 'مرتجع كامل', conflict: 'تعارض مزامنة',
 }
 export const PAYMENT_STATUS_LABELS: Record<string, string> = { received: 'محصّل', pending: 'قيد التحصيل', cancelled: 'ملغى' }
 
-export type CartLine = { product: Product; qty: number }
+/** price: سعر البيع الفعلي إذا غيّره البائع؛ بدونه يُستخدم سعر المنتج. */
+export type CartLine = { product: Product; qty: number; price?: number }
+
+export const linePrice = (l: CartLine) => l.price ?? l.product.sale_price
+export const priceChanged = (l: CartLine) => l.price !== undefined && l.price !== l.product.sale_price
+
+export function setPrice(cart: CartLine[], productId: string, price: number | undefined): CartLine[] {
+  return cart.map((l) => (l.product.id === productId ? { ...l, price } : l))
+}
 
 export type Sale = {
   id: string
@@ -30,7 +40,7 @@ export type Sale = {
   created_by: string
   cancel_reason: string | null
 }
-export type SaleItem = { id: string; product_id: string; name: string; barcode: string; unit_price: number; qty: number; line_total: number; returned_qty: number }
+export type SaleItem = { id: string; product_id: string; name: string; barcode: string; unit_price: number; list_price: number | null; qty: number; line_total: number; returned_qty: number }
 export type Payment = { id: string; method: PaymentMethod; amount: number; currency: Currency; status: string; received_at: string | null }
 
 const SALE_COLS = 'id, invoice_no, status, currency, subtotal, discount, total, payment_method, customer_name, customer_phone, note, created_at, created_by, cancel_reason'
@@ -48,7 +58,7 @@ export function setQty(cart: CartLine[], productId: string, qty: number): CartLi
 }
 
 export function cartSubtotal(cart: CartLine[]): number {
-  return Math.round(cart.reduce((s, l) => s + l.product.sale_price * l.qty, 0) * 100) / 100
+  return Math.round(cart.reduce((s, l) => s + linePrice(l) * l.qty, 0) * 100) / 100
 }
 
 /** عملات السلة. أكثر من عملة = لا يمكن الاعتماد حتى تفعيل أسعار الصرف. */
@@ -68,7 +78,9 @@ export type SaleInput = {
 
 export async function createSale(sb: SupabaseClient, input: SaleInput, requestId: string): Promise<Sale> {
   const { data, error } = await sb.rpc('create_sale', {
-    p_items: input.cart.map((l) => ({ product_id: l.product.id, qty: l.qty })),
+    p_items: input.cart.map((l) => (priceChanged(l)
+      ? { product_id: l.product.id, qty: l.qty, unit_price: l.price }
+      : { product_id: l.product.id, qty: l.qty })),
     p_currency: input.currency,
     p_payment_method: input.method,
     p_discount: input.discount,
@@ -134,7 +146,7 @@ export async function listSales(sb: SupabaseClient, fromDay: string, toDay: stri
 export async function getSaleDetail(sb: SupabaseClient, id: string) {
   const [s, i, p] = await Promise.all([
     sb.from('sales').select(SALE_COLS).eq('id', id).maybeSingle(),
-    sb.from('sale_items').select('id, product_id, name, barcode, unit_price, qty, line_total, returned_qty').eq('sale_id', id),
+    sb.from('sale_items').select('id, product_id, name, barcode, unit_price, list_price, qty, line_total, returned_qty').eq('sale_id', id),
     sb.from('payments').select('id, method, amount, currency, status, received_at').eq('sale_id', id),
   ])
   if (s.error) throw new Error(arabicDbError(s.error))
@@ -153,11 +165,6 @@ export async function cancelSale(sb: SupabaseClient, id: string, reason: string)
 
 export async function confirmPayment(sb: SupabaseClient, paymentId: string) {
   const { error } = await sb.rpc('confirm_payment', { p_payment: paymentId })
-  if (error) throw new Error(arabicDbError(error))
-}
-
-export async function updateSettings(sb: SupabaseClient, pct: number) {
-  const { error } = await sb.rpc('update_store_settings', { p_employee_max_discount_pct: pct })
   if (error) throw new Error(arabicDbError(error))
 }
 

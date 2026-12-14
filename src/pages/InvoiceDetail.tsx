@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { formatMoney } from '../lib/products'
+import { ReceiptActions } from '../components/Receipt'
 import {
   PAYMENT_METHODS, PAYMENT_STATUS_LABELS, STATUS_LABELS, cancelSale, confirmPayment, getSaleAudit, getSaleDetail,
   type Payment, type Sale, type SaleItem,
@@ -63,7 +64,12 @@ export function InvoiceDetail({ sb, id, isOwner, onBack }: Props) {
         {items.map((i) => (
           <li key={i.id} className="item-row">
             <span>{i.name} <span className="muted small" dir="ltr">{i.barcode}</span></span>
-            <span className="muted">{i.qty} × {formatMoney(i.unit_price, sale.currency)}</span>
+            <span className="muted">{i.qty} × {formatMoney(i.unit_price, sale.currency)}
+              {i.list_price != null && Number(i.list_price) !== Number(i.unit_price) && <>
+                {' '}<span className="old-price">{formatMoney(i.list_price, sale.currency)}</span>{' '}
+                <span className="badge badge--warn">سعر معدّل</span>
+              </>}
+            </span>
             <strong>{formatMoney(i.line_total, sale.currency)}</strong>
           </li>
         ))}
@@ -76,6 +82,13 @@ export function InvoiceDetail({ sb, id, isOwner, onBack }: Props) {
         </>}
         <div className="totals__grand"><span>الإجمالي</span><strong>{formatMoney(sale.total, sale.currency)}</strong></div>
       </div>
+
+      {sale.status !== 'cancelled' && (
+        <ReceiptActions r={{
+          invoiceNo: sale.invoice_no, createdAt: sale.created_at, currency: sale.currency, method: sale.payment_method,
+          total: Number(sale.total), lines: items.map((i) => ({ name: i.name, qty: i.qty, unitPrice: Number(i.unit_price) })),
+        }} />
+      )}
 
       {payments.map((p) => (
         <div key={p.id} className="card kv">
