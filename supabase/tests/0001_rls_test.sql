@@ -73,3 +73,18 @@ select set_config('request.jwt.claim.sub', :emp, false);
 select pg_temp.assert((select count(*) from profiles) = 0, 'disabled employee sees nothing');
 select pg_temp.assert((select count(*) from stores) = 0, 'disabled employee sees no store');
 reset role;
+
+-- ===== 0002 setup_user =====
+insert into auth.users values ('66666666-6666-6666-6666-666666666666', 'new.emp@rivoli-pos.internal');
+select pg_temp.assert(public.setup_user('New.Emp', 'جديد', 'employee') like 'تم:%', 'setup_user links account');
+select pg_temp.assert((select role from profiles where username = 'New.Emp') = 'employee', 'setup_user sets role');
+do $$ begin
+  perform public.setup_user('missing', 'x', 'employee'); raise exception 'FAIL: missing user linked';
+exception when raise_exception then
+  if sqlerrm like 'FAIL%' then raise; end if; raise notice 'ok: setup_user rejects unknown account'; end $$;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+do $$ begin
+  perform public.setup_user('New.Emp', 'x', 'owner'); raise exception 'FAIL: app user could call setup_user';
+exception when insufficient_privilege then raise notice 'ok: app users cannot call setup_user'; end $$;
+reset role;

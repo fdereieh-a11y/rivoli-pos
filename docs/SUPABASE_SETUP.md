@@ -22,25 +22,35 @@
 1. **Authentication** ← **Sign In / Providers** ← **Email**:
    - أوقف **Allow new users to sign up** (لا أحد يسجّل نفسه؛ الحسابات تنشأ منك فقط).
    - أوقف **Confirm email** (الحسابات داخلية).
-2. لا تنشئ حسابات المالك والموظف الآن — ننشئها معاً في المرحلة الأولى (ب) بعد تأكيد طريقة اسم المستخدم.
 
 ## 4) نسخ القيم العامة إلى GitHub
-1. في Supabase: **Project Settings** ← **API** (أو **API Keys**).
-2. انسخ **Project URL**.
-3. انسخ **anon public** أو **publishable** key. ⚠️ ليس `service_role` وليس `secret`.
-4. في GitHub (Safari): المستودع ← **Settings** ← **Secrets and variables** ← **Actions** ← تبويب **Variables**
+1. في Supabase: https://supabase.com/dashboard/project/_/settings/api-keys
+2. انسخ **Project URL** (من صفحة Data API أو زر Connect).
+3. انسخ **publishable** أو **anon public** key. ⚠️ ليس `service_role` وليس `secret`.
+4. في GitHub: https://github.com/fdereieh-a11y/rivoli-pos/settings/variables/actions
    ← **New repository variable**:
    - `VITE_SUPABASE_URL` = الـ Project URL
    - `VITE_SUPABASE_ANON_KEY` = المفتاح العام
 5. إذا وضعت المفتاح السري بالخطأ: التطبيق سيرفضه والنشر سيتوقف. احذفه فوراً، ثم من Supabase
    اعمل **Roll / Regenerate** للمفتاح السري.
 
+## 4ب) إنشاء حسابي المالك والموظف
+1. شغّل الملف `supabase/migrations/0002_setup_user.sql` في SQL Editor (مرة واحدة).
+2. افتح **Authentication > Users** ← **Add user** ← **Create new user**:
+   - Email: `f.dereieh@rivoli-pos.internal` (اسم المستخدم بأحرف صغيرة + `@rivoli-pos.internal`)
+   - Password: تختارها أنت (8 أحرف على الأقل)
+   - فعّل **Auto Confirm User**
+3. كرر للموظف، مثلاً `rivoli1@rivoli-pos.internal`.
+4. في SQL Editor:
+   ```sql
+   select public.setup_user('F.dereieh', 'فتحي', 'owner');
+   select public.setup_user('rivoli1', 'اسم الموظف', 'employee');
+   ```
+5. تغيير كلمة مرور لاحقاً: Authentication > Users ← المستخدم ← **Reset / Update password**.
+6. تعطيل الموظف: من التطبيق (المالك ← المستخدمون ← تعطيل).
+
 ## 5) النسخ الاحتياطي (قبل أي بيانات حقيقية)
 - الخطة المجانية في Supabase **لا تضمن** نسخاً احتياطية قابلة للاستعادة الذاتية. قبل الاستخدام الفعلي
   نحتاج قراراً: خطة Pro (نسخ يومي) أو نسخ يدوي دوري عبر GitHub Actions إلى مكان آمن.
   سيتم توثيق واختبار الاستعادة في المرحلة السادسة.
 
-## ما الذي يحدث بعد ذلك (المرحلة الأولى ب)
-- ربط شاشة الدخول بـ Supabase Auth.
-- إنشاء حساب المالك وحساب الموظف (أنت تدخل كلمات المرور بنفسك في لوحة Supabase).
-- اختبار: كل مستخدم يرى ما يخصه فقط، والموظف المعطّل لا يدخل.

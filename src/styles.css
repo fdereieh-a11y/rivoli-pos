@@ -113,3 +113,21 @@ button, input { font: inherit; color: inherit; }
   .tile--primary { grid-column: span 2; }
 }
 .toast-spacer { height: 96px; }
+
+.whoami { display: flex; justify-content: space-between; align-items: center; gap: .5rem; margin: 1rem 0; color: var(--muted); }
+.whoami strong { color: var(--gold); }
+.tile--active { border-color: var(--gold); cursor: pointer; }
+.tile--active .tile__title { color: var(--gold); }
+.section-head { display: flex; justify-content: space-between; align-items: center; }
+.section-head h2 { margin: .5rem 0; color: var(--gold); font-size: 1.3rem; }
+.list { list-style: none; padding: 0; margin: 1rem 0; display: grid; gap: .6rem; }
+.list__row { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap;
+  padding: .9rem 1rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.list__title { font-weight: 700; }
+.muted { color: var(--muted); }
+.small { font-size: .9rem; }
+.badge { padding: .2rem .7rem; border-radius: 999px; font-size: .9rem; background: var(--surface-2); }
+.badge--ok { color: var(--ok); }
+.badge--off { color: var(--danger); }
+.btn:disabled { opacity: .6; cursor: default; }
+.notice--top { margin: 1rem; }
