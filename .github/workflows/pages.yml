@@ -33,6 +33,19 @@ jobs:
         run: |
           sudo apt-get install -y -qq postgresql >/dev/null
           sudo ./scripts/test-db.sh
+      - name: فحص إعدادات Supabase (بدون عرض القيم)
+        env:
+          URL: ${{ vars.VITE_SUPABASE_URL }}
+          KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+          SECRET_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SECRET_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+        run: |
+          u=missing; k=missing
+          [ -n "$URL" ] && u=set; [ -n "$KEY" ] && k=set
+          case "$KEY" in sb_publishable_*) k="$k(publishable)";; eyJ*) k="$k(jwt)";; sb_secret_*) k="$k(SECRET!)";; "") ;; *) k="$k(unknown-format)";; esac
+          case "$URL" in https://*.supabase.co|https://*.supabase.co/) ;; "") ;; *) u="$u(unexpected-format)";; esac
+          extra=""; [ -n "$SECRET_URL$SECRET_KEY" ] && extra=" | found-in-Secrets-tab"
+          echo "::notice title=Supabase config::URL=$u KEY=$k$extra"
       - name: بناء النسخة
         env:
           VITE_BASE_PATH: /${{ github.event.repository.name }}/
