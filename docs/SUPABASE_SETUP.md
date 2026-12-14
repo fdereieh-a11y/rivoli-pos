@@ -35,15 +35,15 @@
    اعمل **Roll / Regenerate** للمفتاح السري.
 
 ## 4ب) إنشاء حسابي المالك والموظف
-1. شغّل الملف `supabase/migrations/0002_setup_user.sql` في SQL Editor (مرة واحدة).
+1. شغّل الملفين `supabase/migrations/0002_setup_user.sql` ثم `0003_setup_user_email.sql` في SQL Editor (مرة واحدة).
 2. افتح **Authentication > Users** ← **Add user** ← **Create new user**:
-   - Email: `f.dereieh@rivoli-pos.internal` (اسم المستخدم بأحرف صغيرة + `@rivoli-pos.internal`)
+   - Email: بريدك العادي (يسمح باسترجاع كلمة المرور)، أو اسم مستخدم + `@rivoli-pos.internal`
    - Password: تختارها أنت (8 أحرف على الأقل)
    - فعّل **Auto Confirm User**
 3. كرر للموظف، مثلاً `rivoli1@rivoli-pos.internal`.
 4. في SQL Editor:
    ```sql
-   select public.setup_user('F.dereieh', 'فتحي', 'owner');
+   select public.setup_user('your.email@gmail.com', 'فتحي', 'owner');
    select public.setup_user('rivoli1', 'اسم الموظف', 'employee');
    ```
 5. تغيير كلمة مرور لاحقاً: Authentication > Users ← المستخدم ← **Reset / Update password**.

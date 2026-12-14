@@ -14,5 +14,6 @@ $PSQL -f supabase/tests/auth_stub.sql
 $PSQL -f supabase/migrations/0001_stores_profiles_roles.sql
 $PSQL -f supabase/migrations/0001_stores_profiles_roles.sql   # يجب أن يعمل مرتين دون خطأ
 $PSQL -f supabase/migrations/0002_setup_user.sql
+$PSQL -f supabase/migrations/0003_setup_user_email.sql
 $PSQL -f supabase/tests/0001_rls_test.sql
 echo "DB TESTS PASSED"

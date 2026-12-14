@@ -88,3 +88,7 @@ do $$ begin
   perform public.setup_user('New.Emp', 'x', 'owner'); raise exception 'FAIL: app user could call setup_user';
 exception when insufficient_privilege then raise notice 'ok: app users cannot call setup_user'; end $$;
 reset role;
+
+-- ===== 0003 email login =====
+insert into auth.users values ('77777777-7777-7777-7777-777777777777', 'boss@example.com');
+select pg_temp.assert(public.setup_user('Boss@Example.com', 'ب', 'employee') like 'تم:%', 'setup_user accepts a full email');

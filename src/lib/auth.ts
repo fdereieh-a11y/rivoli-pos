@@ -3,8 +3,10 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 /** نطاق البريد الداخلي: المستخدم يكتب اسم المستخدم فقط. */
 export const INTERNAL_EMAIL_DOMAIN = 'rivoli-pos.internal'
 
-export function usernameToEmail(username: string): string {
-  return `${username.trim().toLowerCase()}@${INTERNAL_EMAIL_DOMAIN}`
+/** يقبل بريداً كاملاً كما هو، أو اسم مستخدم فيُكمَل إلى البريد الداخلي. */
+export function usernameToEmail(login: string): string {
+  const v = login.trim().toLowerCase()
+  return v.includes('@') ? v : `${v}@${INTERNAL_EMAIL_DOMAIN}`
 }
 
 export type Role = 'owner' | 'employee'

@@ -14,7 +14,7 @@ const accounts = [
 ]
 
 async function login(u: string, p: string) {
-  await userEvent.type(await screen.findByLabelText('اسم المستخدم'), u)
+  await userEvent.type(await screen.findByLabelText('اسم المستخدم أو البريد'), u)
   await userEvent.type(screen.getByLabelText('كلمة المرور'), p)
   await userEvent.click(screen.getByRole('button', { name: 'دخول' }))
 }
@@ -27,7 +27,7 @@ beforeEach(() => {
 describe('App with Supabase configured', () => {
   it('hides the demo notice and preview button', async () => {
     render(<App />)
-    await screen.findByLabelText('اسم المستخدم')
+    await screen.findByLabelText('اسم المستخدم أو البريد')
     expect(screen.queryByRole('note')).toBeNull()
     expect(screen.queryByText('معاينة شكل الواجهة')).toBeNull()
   })
@@ -60,6 +60,6 @@ describe('App with Supabase configured', () => {
     render(<App />)
     await login('rivoli1', 'emp-pass-1')
     await userEvent.click(await screen.findByRole('button', { name: 'خروج' }))
-    expect(await screen.findByLabelText('اسم المستخدم')).toBeInTheDocument()
+    expect(await screen.findByLabelText('اسم المستخدم أو البريد')).toBeInTheDocument()
   })
 })

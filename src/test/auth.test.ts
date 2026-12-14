@@ -60,3 +60,13 @@ describe('signIn', () => {
     expect(localStorage.getItem('rivoli.profile')).toBeNull()
   })
 })
+
+describe('email login', () => {
+  it('uses a full email as-is (lowercased)', () => {
+    expect(usernameToEmail('Fathi@Gmail.com ')).toBe('fathi@gmail.com')
+  })
+  it('validates emails', () => {
+    expect(validateLogin('fathi@gmail.com', 'longpassword')).toEqual({})
+    expect(validateLogin('fathi@gmail', 'longpassword').username).toBe('البريد الإلكتروني غير صحيح.')
+  })
+})

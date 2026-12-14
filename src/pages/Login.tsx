@@ -48,12 +48,13 @@ export function Login({ onSignIn, onPreview, configError }: Props) {
         )}
         <form onSubmit={submit} noValidate>
           <label className="field">
-            <span className="field__label">اسم المستخدم</span>
+            <span className="field__label">اسم المستخدم أو البريد</span>
             <input
               className="field__input"
               name="username"
               dir="ltr"
               autoComplete="username"
+              inputMode="email"
               autoCapitalize="none"
               autoCorrect="off"
               spellCheck={false}

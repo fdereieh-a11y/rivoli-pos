@@ -20,7 +20,7 @@ describe('Login screen', () => {
   it('never signs in: valid input only shows the not-enabled notice and clears the password', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch')
     render(<App />)
-    await userEvent.type(screen.getByLabelText('اسم المستخدم'), 'owner')
+    await userEvent.type(screen.getByLabelText('اسم المستخدم أو البريد'), 'owner')
     await userEvent.type(screen.getByLabelText('كلمة المرور'), 'password123')
     await userEvent.click(screen.getByRole('button', { name: 'دخول' }))
     expect(screen.getByRole('alert')).toHaveTextContent('تسجيل الدخول غير مفعّل بعد')
