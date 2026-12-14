@@ -1,0 +1,63 @@
+name: RIVOLI POS — فحص ونشر
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: الفحوصات والبناء
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - name: فحص الأنواع
+        run: npm run typecheck
+      - name: اختبارات الواجهة
+        run: npm test
+      - name: اختبارات صلاحيات قاعدة البيانات (Postgres محلي)
+        run: |
+          sudo apt-get install -y -qq postgresql >/dev/null
+          sudo ./scripts/test-db.sh
+      - name: بناء النسخة
+        env:
+          VITE_BASE_PATH: /${{ github.event.repository.name }}/
+          # قيم عامة فقط (Variables وليس Secrets): لا مفاتيح سرية في الواجهة أبداً
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+        run: npm run build
+      - name: التأكد من عدم وجود مفتاح سري في الملفات المنشورة
+        run: node scripts/check-no-secrets.mjs dist
+      - uses: actions/upload-pages-artifact@v3
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        with:
+          path: dist
+
+  deploy:
+    name: النشر على GitHub Pages
+    needs: check
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
