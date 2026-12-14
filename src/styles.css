@@ -131,3 +131,38 @@ button, input { font: inherit; color: inherit; }
 .badge--off { color: var(--danger); }
 .btn:disabled { opacity: .6; cursor: default; }
 .notice--top { margin: 1rem; }
+
+/* المرحلة الثانية */
+select.field__input { appearance: none; -webkit-appearance: none; }
+.row-form { display: flex; gap: .5rem; align-items: flex-end; margin: 1rem 0; }
+.row-form .btn { flex-shrink: 0; }
+.row-form--tight { margin: 0; align-items: stretch; }
+.grow { flex: 1; margin-bottom: 0; }
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+.check { display: flex; align-items: center; gap: .6rem; margin: .75rem 0; min-height: 44px; }
+.check input { width: 22px; height: 22px; accent-color: var(--gold); }
+.scan { margin: 1rem 0; }
+.scan__field { margin-bottom: .5rem; }
+.scan__field .field__input { font-size: 1.3rem; letter-spacing: .05em; }
+.scan__actions { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+.notice--warn { border-inline-start-color: var(--danger); }
+.notice--ok { border-inline-start-color: var(--ok); }
+.product-card {
+  display: grid; grid-template-columns: 1fr auto; gap: .35rem .75rem; align-items: center;
+  padding: 1rem; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--gold); margin: 1rem 0;
+}
+.product-card--compact { border-color: var(--line); margin: 0; }
+.product-card__name { font-weight: 700; font-size: 1.15rem; }
+.product-card__price { color: var(--gold); font-weight: 700; font-size: 1.2rem; white-space: nowrap; }
+.product-card__qty { color: var(--muted); }
+.product-card__qty strong { color: var(--text); font-size: 1.1rem; }
+.product-card__qty.is-low strong, .product-card__qty.is-low { color: var(--gold-soft); }
+.product-card__qty.is-out strong, .product-card__qty.is-out { color: var(--danger); }
+.adjust { margin: 1.25rem 0; }
+.adjust h3, section > h3 { color: var(--gold); margin: .25rem 0 .75rem; font-size: 1.1rem; }
+.tab[aria-checked='true'] { border-color: var(--gold); color: var(--gold); }
+.camera { position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,.85); display: grid; place-items: center; padding: 1rem; }
+.camera__box { position: relative; width: 100%; max-width: 520px; background: var(--surface); border: 1px solid var(--gold); border-radius: var(--radius); padding: 1rem; text-align: center; }
+.camera__video { width: 100%; max-height: 60vh; border-radius: 10px; background: #000; object-fit: cover; }
+.camera__stage { position: relative; }
+.camera__frame { position: absolute; inset-inline: 15%; top: 35%; height: 30%; border: 2px solid var(--gold); border-radius: 8px; pointer-events: none; }

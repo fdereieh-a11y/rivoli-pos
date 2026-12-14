@@ -16,4 +16,7 @@ $PSQL -f supabase/migrations/0001_stores_profiles_roles.sql   # يجب أن يع
 $PSQL -f supabase/migrations/0002_setup_user.sql
 $PSQL -f supabase/migrations/0003_setup_user_email.sql
 $PSQL -f supabase/tests/0001_rls_test.sql
+$PSQL -f supabase/migrations/0004_products_inventory.sql
+$PSQL -f supabase/migrations/0004_products_inventory.sql
+$PSQL -f supabase/tests/0004_products_test.sql
 echo "DB TESTS PASSED"
